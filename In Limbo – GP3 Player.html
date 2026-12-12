@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In Limbo — Guitar Pro Player</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1c1a17;--mute:#6f6a60;--line:#2a2722;--acc:#c2410c;--onacc:#fff;--soft:#e9e3d8;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Georgia,"Times New Roman",serif}
+main{max-width:1180px;margin:0 auto;padding:22px 16px 42px}
+h1{margin:0;text-align:center;font-size:clamp(28px,5vw,42px);letter-spacing:.13em;text-transform:uppercase}
+.sub{text-align:center;color:var(--mute);font-size:14px;margin:6px 0 18px}
+.panel{background:var(--card);border:1px solid #d9d2c6;border-radius:12px;padding:14px;margin:12px 0}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center;position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 0}
+button,.fileLabel{border:1px solid #bdb5a8;border-radius:8px;background:var(--card);color:var(--ink);font:600 14px system-ui,sans-serif;padding:10px 14px;cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--onacc);min-width:116px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:hover:not(:disabled),.fileLabel:hover{filter:brightness(.97)}
+label.control{display:flex;align-items:center;gap:8px;color:var(--mute);font:14px system-ui,sans-serif}
+input[type=range]{accent-color:var(--acc);width:130px}
+input[type=checkbox]{accent-color:var(--acc)}
+#status{font:13px system-ui,sans-serif;color:var(--mute);text-align:center;padding:6px 0 2px}
+#meta{font:13px system-ui,sans-serif;color:var(--mute);text-align:center;padding:2px 0 8px}
+#problem{display:none;margin:12px auto;padding:12px 14px;max-width:760px;border:1px solid #d9b99c;background:#fff4e8;border-radius:8px;color:#6d3817;font:14px/1.45 system-ui,sans-serif}
+#trackPanel h2{font-size:18px;margin:0 0 10px}
+#trackList{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:10px}
+.track{background:#faf7f0;border:1px solid #e4ddd1;border-radius:9px;padding:10px;display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center}
+.trackName{font:700 14px system-ui,sans-serif;overflow-wrap:anywhere}
+.trackActions{display:flex;gap:6px;align-items:center}
+.trackActions button{padding:6px 9px;font-size:12px}
+.trackActions button.active{background:var(--acc);border-color:var(--acc);color:white}
+.trackVolume{grid-column:1/-1;display:flex;align-items:center;gap:9px;font:12px system-ui,sans-serif;color:var(--mute)}
+.trackVolume input{flex:1;width:100%}
+#scoreWrap{background:var(--card);border:1px solid #d9d2c6;border-radius:12px;padding:12px;min-height:210px;overflow-x:auto}
+#score{min-width:600px}
+#empty{padding:50px 20px;text-align:center;color:var(--mute);font:14px/1.6 system-ui,sans-serif}
+#alphaTab{display:none}
+.footer{text-align:center;color:var(--mute);font:12px/1.5 system-ui,sans-serif;margin:18px 0 0}
+.footer a{color:inherit}
+.fileLabel input{display:none}
+@media(max-width:640px){main{padding:14px 9px 30px}.panel{padding:10px}.toolbar{gap:8px}.toolbar button{padding:9px 11px}#score{min-width:550px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/alphaTab.js"></script>
+</head>
+<body>
+<main>
+<h1>In Limbo</h1>
+<p class="sub">Radiohead · Guitar Pro arrangement · 90 BPM source score</p>
+<div class="toolbar">
+  <button id="play" class="primary" disabled>▶ Play</button>
+  <button id="stop" disabled>■ Stop</button>
+  <label class="control">Speed <input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1"><b id="speedText">1.00×</b></label>
+  <label class="control"><input id="loop" type="checkbox"> Loop</label>
+  <button id="allTracks" disabled>Show all staves</button>
+</div>
+<div id="status">Loading the Guitar Pro player…</div>
+<div id="meta"></div>
+<div id="problem"></div>
+<section id="trackPanel" class="panel" style="display:none">
+  <h2>Tracks and mix</h2>
+  <div id="trackList"></div>
+</section>
+<section id="scoreWrap">
+  <div id="empty">The complete arrangement will appear here once the included GP3 file loads.</div>
+  <div id="score"></div>
+</section>
+<p class="footer"><a href="https://www.alphatab.net" target="_blank" rel="noopener">♪ Notation &amp; playback by alphaTab</a> · alphaTab 1.9.0 · MPL-2.0</p>
+</main>
+<input id="gp3file" type="file" accept=".gp3,application/octet-stream" hidden>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const status = $('status');
+  const problem = $('problem');
+  let api = null;
+  let ready = false;
+  let scoreReady = false;
+  let tracks = [];
+  const CDN = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/';
+
+  function showProblem(message) {
+    problem.style.display = 'block';
+    problem.textContent = message;
+  }
+
+  if (!window.alphaTab || !window.alphaTab.AlphaTabApi) {
+    status.textContent = 'The score engine could not load.';
+    showProblem('This player needs an internet connection to load alphaTab and its SoundFont. Refresh while online.');
+    return;
+  }
+
+  try {
+    api = new alphaTab.AlphaTabApi($('score'), {
+      core: { fontDirectory: CDN + 'font/' },
+      display: { layoutMode: alphaTab.LayoutMode.Page, scale: 1.0 },
+      player: {
+        enablePlayer: true,
+        soundFont: CDN + 'soundfont/sonivox.sf2',
+        scrollElement: $('scoreWrap'),
+        enableCursor: true,
+        enableElementHighlighting: true
+      }
+    });
+  } catch (err) {
+    status.textContent = 'Could not initialize the score engine.';
+    showProblem(err && err.message ? err.message : String(err));
+    return;
+  }
+
+  function setTransportEnabled(value) {
+    $('play').disabled = !value;
+    $('stop').disabled = !value;
+    $('allTracks').disabled = !scoreReady;
+  }
+
+  function trackKind(track) {
+    const name = String(track.name || '').toLowerCase();
+    if (name.includes('drum') || name.includes('percussion')) return '🥁';
+    if (name.includes('bass')) return '🎸';
+    if (name.includes('guitar')) return '🎸';
+    if (name.includes('vocal') || name.includes('voice')) return '🎤';
+    return '♪';
+  }
+
+  function buildTrackMixer(score) {
+    tracks = [];
+    if (score.tracks && typeof score.tracks.forEach === 'function') score.tracks.forEach(track => tracks.push(track));
+    const list = $('trackList');
+    list.innerHTML = '';
+    $('trackPanel').style.display = tracks.length ? 'block' : 'none';
+
+    tracks.forEach((track, index) => {
+      const card = document.createElement('div');
+      card.className = 'track';
+
+      const name = document.createElement('div');
+      name.className = 'trackName';
+      name.textContent = `${trackKind(track)}  ${track.name || `Track ${index + 1}`}`;
+
+      const actions = document.createElement('div');
+      actions.className = 'trackActions';
+
+      const view = document.createElement('button');
+      view.type = 'button';
+      view.textContent = 'View tab';
+      view.addEventListener('click', () => api.renderTracks([track]));
+
+      const solo = document.createElement('button');
+      solo.type = 'button';
+      solo.textContent = 'Solo';
+      solo.addEventListener('click', () => {
+        const active = solo.classList.toggle('active');
+        api.changeTrackSolo([track], active);
+        solo.textContent = active ? 'Unsolo' : 'Solo';
+      });
+
+      const mute = document.createElement('button');
+      mute.type = 'button';
+      mute.textContent = 'Mute';
+      mute.addEventListener('click', () => {
+        const active = mute.classList.toggle('active');
+        api.changeTrackMute([track], active);
+        mute.textContent = active ? 'Muted' : 'Mute';
+      });
+
+      actions.append(view, solo, mute);
+
+      const volume = document.createElement('label');
+      volume.className = 'trackVolume';
+      const volumeText = document.createElement('span');
+      volumeText.textContent = 'Volume';
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '0';
+      slider.max = '150';
+      slider.value = '100';
+      slider.setAttribute('aria-label', `Volume for ${track.name || `Track ${index + 1}`}`);
+      const value = document.createElement('span');
+      value.textContent = '100%';
+      slider.addEventListener('input', () => {
+        const n = Number(slider.value);
+        value.textContent = `${n}%`;
+        api.changeTrackVolume([track], n / 100);
+      });
+      volume.append(volumeText, slider, value);
+      card.append(name, actions, volume);
+      list.append(card);
+    });
+
+    if (tracks.length) {
+      const guitar = tracks.find(t => /guitar/i.test(String(t.name || ''))) || tracks[0];
+      api.renderTracks([guitar]);
+    }
+  }
+
+  api.scoreLoaded.on(score => {
+    scoreReady = true;
+    const barCount = score.masterBars && typeof score.masterBars.length === 'number' ? score.masterBars.length : '—';
+    const title = score.title || 'In Limbo';
+    const artist = score.artist || 'Radiohead';
+    $('meta').textContent = `${title} · ${artist} · ${barCount} measures · ${tracks.length || (score.tracks ? score.tracks.length : 0)} tracks`;
+    buildTrackMixer(score);
+    $('empty').style.display = 'none';
+    status.textContent = 'Arrangement loaded. The score plays from the GP3 file; it does not loop a short riff.';
+    $('allTracks').disabled = false;
+  });
+
+  api.playerReady.on(() => {
+    ready = true;
+    setTransportEnabled(true);
+    status.textContent = 'Ready to play the loaded Guitar Pro arrangement.';
+  });
+
+  api.playerStateChanged.on(e => {
+    const state = e && e.state;
+    const playing = alphaTab.synth && alphaTab.synth.PlayerState
+      ? state === alphaTab.synth.PlayerState.Playing
+      : String(state).toLowerCase().includes('playing');
+    $('play').textContent = playing ? 'Ⅱ Pause' : '▶ Play';
+  });
+
+  api.playerFinished.on(() => {
+    if ($('loop').checked) api.play();
+    else $('play').textContent = '▶ Play';
+  });
+
+  api.soundFontLoad.on(e => {
+    if (e && e.total) {
+      const pct = Math.floor(e.loaded / e.total * 100);
+      status.textContent = `Loading instrument sounds… ${pct}%`;
+    }
+  });
+
+  $('play').addEventListener('click', () => {
+    if (!ready) return;
+    api.playPause();
+  });
+  $('stop').addEventListener('click', () => {
+    if (ready) api.stop();
+    $('play').textContent = '▶ Play';
+  });
+  $('speed').addEventListener('input', () => {
+    const n = Number($('speed').value);
+    $('speedText').textContent = `${n.toFixed(2)}×`;
+    if (api) api.playbackSpeed = n;
+  });
+  $('allTracks').addEventListener('click', () => {
+    if (tracks.length) api.renderTracks(tracks);
+  });
+
+  async function loadGp3(data) {
+    problem.style.display = 'none';
+    status.textContent = 'Reading Guitar Pro arrangement…';
+    ready = false;
+    scoreReady = false;
+    setTransportEnabled(false);
+    const ok = api.load(data);
+    if (!ok) throw new Error('alphaTab did not recognize this file as a supported score.');
+  }
+
+  async function autoLoad() {
+    try {
+      const response = await fetch('./radiohead-in_limbo.gp3', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`The bundled GP3 file was not found (${response.status}).`);
+      await loadGp3(await response.arrayBuffer());
+    } catch (err) {
+      status.textContent = 'The automatic GP3 load needs the bundled folder served locally.';
+      showProblem('The player is ready, but this browser did not allow automatic access to the neighboring GP3 file. Use “Choose the included GP3” below, or launch START PLAYER.bat from the extracted folder.');
+      $('chooseGp3').style.display = 'inline-block';
+    }
+  }
+
+  const choose = document.createElement('button');
+  choose.id = 'chooseGp3';
+  choose.type = 'button';
+  choose.textContent = 'Choose the included GP3';
+  choose.style.display = 'none';
+  choose.addEventListener('click', () => $('gp3file').click());
+  document.querySelector('.toolbar').append(choose);
+
+  $('gp3file').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try { await loadGp3(await file.arrayBuffer()); }
+    catch (err) {
+      status.textContent = 'Could not load the GP3 file.';
+      showProblem(err && err.message ? err.message : String(err));
+    }
+  });
+
+  setTransportEnabled(false);
+  autoLoad();
+})();
+</script>
+</body>
+</html>
