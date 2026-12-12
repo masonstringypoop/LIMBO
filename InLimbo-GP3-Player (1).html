@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In Limbo — Guitar Pro Player</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1c1a17;--mute:#6f6a60;--line:#2a2722;--acc:#c2410c;--onacc:#fff;--soft:#e9e3d8;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Georgia,"Times New Roman",serif}
+main{max-width:1180px;margin:0 auto;padding:22px 16px 42px}
+h1{margin:0;text-align:center;font-size:clamp(28px,5vw,42px);letter-spacing:.13em;text-transform:uppercase}
+.sub{text-align:center;color:var(--mute);font-size:14px;margin:6px 0 18px}
+.panel{background:var(--card);border:1px solid #d9d2c6;border-radius:12px;padding:14px;margin:12px 0}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:center;position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 0}
+.presetBar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;justify-content:center}
+.presetBar label{display:flex;gap:7px;align-items:center;font:14px system-ui,sans-serif;color:var(--mute)}
+.presetBar input[type=text]{min-width:160px;max-width:240px;border:1px solid #bdb5a8;border-radius:7px;background:var(--card);color:var(--ink);font:14px system-ui,sans-serif;padding:9px 10px}
+.presetBar select{min-width:190px}
+#presetStatus{width:100%;text-align:center;color:var(--mute);font:12px system-ui,sans-serif;min-height:1.2em}
+button,.fileLabel{border:1px solid #bdb5a8;border-radius:8px;background:var(--card);color:var(--ink);font:600 14px system-ui,sans-serif;padding:10px 14px;cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--onacc);min-width:116px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:hover:not(:disabled),.fileLabel:hover{filter:brightness(.97)}
+label.control{display:flex;align-items:center;gap:8px;color:var(--mute);font:14px system-ui,sans-serif}
+input[type=range]{accent-color:var(--acc);width:130px}
+input[type=checkbox]{accent-color:var(--acc)}
+select{max-width:min(330px,72vw);border:1px solid #bdb5a8;border-radius:7px;background:var(--card);color:var(--ink);font:14px system-ui,sans-serif;padding:8px 10px}
+.toneHint{text-align:center;color:var(--mute);font:12px/1.45 system-ui,sans-serif;margin:-2px auto 8px;max-width:760px}
+.toneHint strong{color:var(--ink)}
+#status{font:13px system-ui,sans-serif;color:var(--mute);text-align:center;padding:6px 0 2px}
+#meta{font:13px system-ui,sans-serif;color:var(--mute);text-align:center;padding:2px 0 8px}
+#problem{display:none;margin:12px auto;padding:12px 14px;max-width:760px;border:1px solid #d9b99c;background:#fff4e8;border-radius:8px;color:#6d3817;font:14px/1.45 system-ui,sans-serif}
+#trackPanel h2{font-size:18px;margin:0 0 10px}
+#trackList{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:10px}
+.track{background:#faf7f0;border:1px solid #e4ddd1;border-radius:9px;padding:10px;display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center}
+.trackName{font:700 14px system-ui,sans-serif;overflow-wrap:anywhere}
+.trackActions{display:flex;gap:6px;align-items:center}
+.trackActions button{padding:6px 9px;font-size:12px}
+.trackActions button.active{background:var(--acc);border-color:var(--acc);color:white}
+.trackVolume{grid-column:1/-1;display:flex;align-items:center;gap:9px;font:12px system-ui,sans-serif;color:var(--mute)}
+.trackVolume input{flex:1;width:100%}
+#scoreWrap{background:var(--card);border:1px solid #d9d2c6;border-radius:12px;padding:12px;min-height:210px;overflow-x:auto}
+#score{min-width:600px}
+#empty{padding:50px 20px;text-align:center;color:var(--mute);font:14px/1.6 system-ui,sans-serif}
+#alphaTab{display:none}
+.footer{text-align:center;color:var(--mute);font:12px/1.5 system-ui,sans-serif;margin:18px 0 0}
+.footer a{color:inherit}
+.fileLabel input{display:none}
+@media(max-width:640px){main{padding:14px 9px 30px}.panel{padding:10px}.toolbar{gap:8px}.toolbar button{padding:9px 11px}#score{min-width:550px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/alphaTab.js"></script>
+</head>
+<body>
+<main>
+<h1>In Limbo</h1>
+<p class="sub">Radiohead · Guitar Pro arrangement · 90 BPM source score</p>
+<div class="toolbar">
+  <button id="play" class="primary" disabled>▶ Play</button>
+  <button id="stop" disabled>■ Stop</button>
+  <label class="control">Tempo <input id="tempo" type="range" min="60" max="140" step="1" value="90"><b id="tempoText">90 BPM</b></label>
+  <label class="control">Speed <input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1"><b id="speedText">1.00×</b></label>
+  <label class="control">Guitar sound
+    <select id="guitarTone" disabled aria-label="Choose guitar sound">
+      <option value="27">Jonny — In Limbo clean Tele tone</option>
+      <option value="26">Jazz electric — warm clean</option>
+      <option value="28">Muted electric</option>
+      <option value="29">Overdriven electric</option>
+      <option value="30">Distortion electric</option>
+      <option value="31">Guitar harmonics</option>
+      <option value="25">Steel-string acoustic</option>
+      <option value="24" selected>Nylon-string acoustic</option>
+    </select>
+  </label>
+  <label class="control"><input id="loop" type="checkbox"> Loop</label>
+  <button id="allTracks" disabled>Show all staves</button>
+</div>
+<section class="panel presetBar" aria-label="Preset manager">
+  <label>Preset <select id="presetSelect" aria-label="Choose preset"></select></label>
+  <input id="presetName" type="text" maxlength="40" placeholder="New preset name" aria-label="New preset name">
+  <button id="savePreset" type="button">Save preset</button>
+  <button id="loadPreset" type="button" class="primary">Load preset</button>
+  <button id="deletePreset" type="button">Delete preset</button>
+  <div id="presetStatus" role="status" aria-live="polite">Presets are saved in this browser.</div>
+</section>
+<div id="status">Loading the Guitar Pro player…</div>
+<div class="toneHint" id="toneHint"><strong>Jonny preset:</strong> Telecaster Plus-style neck-pickup clean tone through a Vox AC30-style amp, approximated with a sampled clean electric guitar.</div>
+<div id="meta"></div>
+<div id="problem"></div>
+<section id="trackPanel" class="panel" style="display:none">
+  <h2>Tracks and mix</h2>
+  <div id="trackList"></div>
+</section>
+<section id="scoreWrap">
+  <div id="empty">The complete arrangement will appear here once the included GP3 file loads.</div>
+  <div id="score"></div>
+</section>
+<p class="footer"><a href="https://www.alphatab.net" target="_blank" rel="noopener">♪ Notation &amp; playback by alphaTab</a> · alphaTab 1.9.0 · MPL-2.0</p>
+</main>
+<input id="gp3file" type="file" accept=".gp3,application/octet-stream" hidden>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const status = $('status');
+  const problem = $('problem');
+  let api = null;
+  let ready = false;
+  let scoreReady = false;
+  let tracks = [];
+  let guitarTracks = [];
+  let activeToneProgram = 24;
+  const SOURCE_TEMPO = 90;
+  let showAllStaves = false;
+  let visibleTrackIndex = 0;
+  let trackControls = [];
+  let toneReloadResolve = null;
+  const PRESET_STORAGE_KEY = 'inlimbo-gp3-presets-v1';
+  let basePlayerReadySeen = false;
+  let initialToneReadyStarted = false;
+  let toneReloadPending = false;
+  let hasRenderedInitialGuitarView = false;
+  const loadedGuitarFonts = new Set();
+
+  const ownersFavorite = {
+    id: 'builtin:owners-favorite',
+    name: 'Owners Favorite',
+    builtin: true,
+    settings: {
+      tempo: 90, speed: 1, guitarTone: 24, loop: false,
+      showAllStaves: false, visibleTrackIndex: 0,
+      tracks: [
+        { index: 0, name: 'Guitar', solo: false, mute: false, volume: 100 },
+        { index: 1, name: 'Keys', solo: false, mute: true, volume: 100 },
+        { index: 2, name: 'Bass', solo: false, mute: false, volume: 46 },
+        { index: 3, name: 'Drums', solo: false, mute: false, volume: 100 }
+      ]
+    }
+  };
+  let customPresets = readCustomPresets();
+  let activePresetId = ownersFavorite.id;
+  const GUITAR_FONT_ROOT = 'https://cdn.jsdelivr.net/npm/@dsebastien/music-notation-sounds@0.1.1/generaluser/';
+  const CDN = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/';
+
+  function showProblem(message) {
+    problem.style.display = 'block';
+    problem.textContent = message;
+  }
+
+  function readCustomPresets() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(PRESET_STORAGE_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(item => item && typeof item.id === 'string' &&
+        item.id !== ownersFavorite?.id && typeof item.name === 'string' && item.settings);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function persistCustomPresets() {
+    try {
+      localStorage.setItem(PRESET_STORAGE_KEY, JSON.stringify(customPresets));
+      return true;
+    } catch (err) {
+      $('presetStatus').textContent = 'Could not save presets. Browser storage may be disabled or full.';
+      return false;
+    }
+  }
+
+  function allPresets() { return [ownersFavorite, ...customPresets]; }
+
+  function refreshPresetSelect(selectId = activePresetId) {
+    const select = $('presetSelect');
+    if (!select) return;
+    select.innerHTML = '';
+    allPresets().forEach(preset => {
+      const option = document.createElement('option');
+      option.value = preset.id;
+      option.textContent = preset.name + (preset.builtin ? ' ★' : '');
+      select.append(option);
+    });
+    if (allPresets().some(p => p.id === selectId)) select.value = selectId;
+    else select.value = ownersFavorite.id;
+    activePresetId = select.value;
+    $('deletePreset').disabled = activePresetId === ownersFavorite.id;
+  }
+
+  function currentPresetSettings() {
+    return {
+      tempo: Number($('tempo').value),
+      speed: Number($('speed').value),
+      guitarTone: Number($('guitarTone').value || activeToneProgram),
+      loop: $('loop').checked,
+      showAllStaves,
+      visibleTrackIndex,
+      tracks: trackControls.map(control => ({
+        index: control.index, name: control.name, solo: control.solo,
+        mute: control.mute, volume: control.volume
+      }))
+    };
+  }
+
+  function updatePlaybackRate() {
+    const tempo = Math.max(1, Number($('tempo').value) || SOURCE_TEMPO);
+    const speed = Math.max(0.1, Number($('speed').value) || 1);
+    // Keep the score's relative tempo changes while shifting its base BPM.
+    if (api) api.playbackSpeed = speed * (tempo / SOURCE_TEMPO);
+  }
+
+  function setTempo(value) {
+    const tempo = Math.max(60, Math.min(140, Math.round(Number(value) || SOURCE_TEMPO)));
+    $('tempo').value = String(tempo);
+    $('tempoText').textContent = `${tempo} BPM`;
+    updatePlaybackRate();
+  }
+
+  function setSpeed(value) {
+    const speed = Math.max(0.5, Math.min(1.5, Number(value) || 1));
+    $('speed').value = String(speed);
+    $('speedText').textContent = `${speed.toFixed(2)}×`;
+    updatePlaybackRate();
+  }
+
+  function findPresetTrackState(settings, control) {
+    const list = Array.isArray(settings.tracks) ? settings.tracks : [];
+    const exact = list.find(item => item && String(item.name || '').toLowerCase() === control.name.toLowerCase());
+    const byIndex = list.find(item => item && Number(item.index) === control.index);
+    return exact || byIndex || { solo: false, mute: false, volume: 100 };
+  }
+
+  function paintTrackControl(control) {
+    control.soloButton.classList.toggle('active', control.solo);
+    control.soloButton.textContent = control.solo ? 'Unsolo' : 'Solo';
+    control.muteButton.classList.toggle('active', control.mute);
+    control.muteButton.textContent = control.mute ? 'Muted' : 'Mute';
+    control.volumeSlider.value = String(control.volume);
+    control.volumeText.textContent = `${control.volume}%`;
+  }
+
+  function applyTrackControl(control) {
+    paintTrackControl(control);
+    if (!api || !scoreReady || !ready) return;
+    api.changeTrackSolo([control.track], control.solo);
+    api.changeTrackMute([control.track], control.mute);
+    api.changeTrackVolume([control.track], control.volume / 100);
+  }
+
+  function applyAllTrackControls() {
+    trackControls.forEach(applyTrackControl);
+  }
+
+  function setTrackView(showAll, index = 0) {
+    showAllStaves = !!showAll;
+    visibleTrackIndex = Math.max(0, Math.min(Math.max(0, tracks.length - 1), Number(index) || 0));
+    if (!api || !tracks.length) return;
+    if (showAllStaves) {
+      api.renderTracks(tracks);
+      $('allTracks').textContent = 'Show one tab';
+    } else {
+      const target = tracks[visibleTrackIndex] || guitarTracks[0] || tracks[0];
+      api.renderTracks([target]);
+      visibleTrackIndex = tracks.indexOf(target);
+      $('allTracks').textContent = 'Show all staves';
+    }
+  }
+
+  async function applyPreset(preset) {
+    if (!preset || !preset.settings || !scoreReady) return;
+    const settings = preset.settings;
+    $('presetStatus').textContent = `Loading ${preset.name}…`;
+    const tone = Number(settings.guitarTone);
+    if (Number.isInteger(tone) && tone >= 24 && tone <= 31 && tone !== activeToneProgram) {
+      await changeGuitarTone(tone);
+    }
+    setTempo(settings.tempo ?? SOURCE_TEMPO);
+    setSpeed(settings.speed ?? 1);
+    $('loop').checked = !!settings.loop;
+    trackControls.forEach(control => {
+      const saved = findPresetTrackState(settings, control);
+      control.solo = !!saved.solo;
+      control.mute = !!saved.mute;
+      control.volume = Math.max(0, Math.min(150, Number(saved.volume ?? 100)));
+    });
+    applyAllTrackControls();
+    setTrackView(!!settings.showAllStaves, settings.visibleTrackIndex ?? 0);
+    activePresetId = preset.id;
+    $('presetSelect').value = preset.id;
+    refreshPresetSelect(preset.id);
+    $('presetStatus').textContent = `Loaded ${preset.name}. Tempo ${Number($('tempo').value)} BPM, speed, guitar, loop and mixer settings restored.`;
+  }
+
+  if (!window.alphaTab || !window.alphaTab.AlphaTabApi) {
+    status.textContent = 'The score engine could not load.';
+    showProblem('This player needs an internet connection to load alphaTab and its SoundFont. Refresh while online.');
+    return;
+  }
+
+  try {
+    api = new alphaTab.AlphaTabApi($('score'), {
+      core: { fontDirectory: CDN + 'font/' },
+      display: { layoutMode: alphaTab.LayoutMode.Page, scale: 1.0 },
+      player: {
+        enablePlayer: true,
+        soundFont: CDN + 'soundfont/sonivox.sf2',
+        scrollElement: $('scoreWrap'),
+        enableCursor: true,
+        enableElementHighlighting: true
+      }
+    });
+  } catch (err) {
+    status.textContent = 'Could not initialize the score engine.';
+    showProblem(err && err.message ? err.message : String(err));
+    return;
+  }
+
+  function setTransportEnabled(value) {
+    $('play').disabled = !value;
+    $('stop').disabled = !value;
+    $('allTracks').disabled = !scoreReady;
+    $('guitarTone').disabled = !value || guitarTracks.length === 0;
+    $('savePreset').disabled = !value;
+    $('loadPreset').disabled = !value;
+    $('deletePreset').disabled = !value || $('presetSelect').value === ownersFavorite.id;
+  }
+
+  function findGuitarTracks(scoreTracks) {
+    const all = Array.from(scoreTracks || []);
+    const named = all.filter(track => {
+      const name = String(track.name || '').toLowerCase();
+      const channel = track.playbackInfo ? Number(track.playbackInfo.primaryChannel) : -1;
+      return channel !== 9 && !/\b(bass|drum|percussion)\b/.test(name) && /guitar|gtr|lead guitar|rhythm guitar/.test(name);
+    });
+    if (named.length) return named;
+
+    const gmGuitars = all.filter(track => {
+      const info = track.playbackInfo || {};
+      const program = Number(info.program);
+      const name = String(track.name || '').toLowerCase();
+      return Number(info.primaryChannel) !== 9 && !/bass|drum|percussion/.test(name) && program >= 24 && program <= 31;
+    });
+    if (gmGuitars.length) return gmGuitars;
+
+    // This GP3 is a guitar score. If the track is generically named, use the
+    // first non-percussion, non-bass staff instead of leaving the selector inert.
+    return all.filter(track => {
+      const name = String(track.name || '').toLowerCase();
+      const channel = track.playbackInfo ? Number(track.playbackInfo.primaryChannel) : -1;
+      return channel !== 9 && !/bass|drum|percussion/.test(name);
+    }).slice(0, 1);
+  }
+
+  function toneName(program) {
+    const names = {
+      24: 'Nylon-string acoustic', 25: 'Steel-string acoustic', 26: 'Jazz electric',
+      27: 'Jonny — In Limbo clean Tele tone', 28: 'Muted electric',
+      29: 'Overdriven electric', 30: 'Distortion electric', 31: 'Guitar harmonics'
+    };
+    return names[program] || 'Guitar';
+  }
+
+  async function ensureGuitarSound(program) {
+    if (loadedGuitarFonts.has(program)) return true;
+    const file = `p${String(program).padStart(3, '0')}.sf3`;
+    const response = await fetch(GUITAR_FONT_ROOT + file, { cache: 'force-cache' });
+    if (!response.ok) throw new Error(`The ${toneName(program)} sample could not be downloaded (${response.status}).`);
+    const bytes = await response.arrayBuffer();
+
+    await new Promise((resolve, reject) => {
+      let finished = false;
+      const finish = (error) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timeout);
+        if (error) reject(error);
+        else resolve();
+      };
+      const timeout = setTimeout(() => finish(new Error('The guitar sample took too long to load.')), 15000);
+      api.soundFontLoaded.on(() => finish());
+      const accepted = api.loadSoundFont(bytes, true);
+      if (!accepted) finish(new Error('alphaTab could not load this guitar sample.'));
+    });
+
+    loadedGuitarFonts.add(program);
+    return true;
+  }
+
+  function finishToneReload() {
+    if (!toneReloadPending) return;
+    toneReloadPending = false;
+    ready = true;
+    setTransportEnabled(true);
+    status.textContent = `${toneName(activeToneProgram)} ready. Press Play to hear the new guitar sound.`;
+    if (toneReloadResolve) { const resolve = toneReloadResolve; toneReloadResolve = null; resolve(); }
+    applyAllTrackControls();
+  }
+
+  async function finishInitialReady() {
+    if (!basePlayerReadySeen || !scoreReady || initialToneReadyStarted) return;
+    initialToneReadyStarted = true;
+    ready = false;
+    setTransportEnabled(false);
+    status.textContent = 'Loading the Jonny-style clean guitar sample…';
+    try {
+      await ensureGuitarSound(activeToneProgram);
+      status.textContent = `${toneName(activeToneProgram)} ready. Press Play to hear the new guitar sound.`;
+    } catch (err) {
+      status.textContent = 'Using the built-in low-latency guitar sound; the optional richer sample could not load.';
+      $('toneHint').textContent = 'The richer guitar sample could not be reached. Playback will still work with the built-in SoundFont.';
+    }
+    ready = true;
+    setTransportEnabled(true);
+    applyAllTrackControls();
+    updatePlaybackRate();
+  }
+
+  function trackKind(track) {
+    const name = String(track.name || '').toLowerCase();
+    if (name.includes('drum') || name.includes('percussion')) return '🥁';
+    if (name.includes('bass')) return '🎸';
+    if (name.includes('guitar')) return '🎸';
+    if (name.includes('vocal') || name.includes('voice')) return '🎤';
+    return '♪';
+  }
+
+  function buildTrackMixer(score) {
+    tracks = [];
+    trackControls = [];
+    if (score.tracks && typeof score.tracks.forEach === 'function') score.tracks.forEach(track => tracks.push(track));
+    const list = $('trackList');
+    list.innerHTML = '';
+    $('trackPanel').style.display = tracks.length ? 'block' : 'none';
+    guitarTracks = findGuitarTracks(tracks);
+    for (const track of guitarTracks) {
+      if (track.playbackInfo) track.playbackInfo.program = activeToneProgram;
+    }
+    $('guitarTone').value = String(activeToneProgram);
+    $('guitarTone').disabled = !ready || guitarTracks.length === 0;
+
+    tracks.forEach((track, index) => {
+      const card = document.createElement('div');
+      card.className = 'track';
+
+      const name = document.createElement('div');
+      name.className = 'trackName';
+      name.textContent = `${trackKind(track)}  ${track.name || `Track ${index + 1}`}`;
+
+      const actions = document.createElement('div');
+      actions.className = 'trackActions';
+
+      const view = document.createElement('button');
+      view.type = 'button';
+      view.textContent = 'View tab';
+      view.addEventListener('click', () => setTrackView(false, index));
+
+      const solo = document.createElement('button');
+      solo.type = 'button';
+      solo.textContent = 'Solo';
+
+      const mute = document.createElement('button');
+      mute.type = 'button';
+      mute.textContent = 'Mute';
+
+      actions.append(view, solo, mute);
+
+      const volume = document.createElement('label');
+      volume.className = 'trackVolume';
+      const volumeText = document.createElement('span');
+      volumeText.textContent = 'Volume';
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '0';
+      slider.max = '150';
+      slider.value = '100';
+      slider.setAttribute('aria-label', `Volume for ${track.name || `Track ${index + 1}`}`);
+      const value = document.createElement('span');
+      value.textContent = '100%';
+      volume.append(volumeText, slider, value);
+      card.append(name, actions, volume);
+      list.append(card);
+
+      const control = {
+        track, index, name: String(track.name || `Track ${index + 1}`),
+        solo: false, mute: false, volume: 100,
+        soloButton: solo, muteButton: mute, volumeSlider: slider, volumeText: value
+      };
+      trackControls.push(control);
+      solo.addEventListener('click', () => { control.solo = !control.solo; applyTrackControl(control); });
+      mute.addEventListener('click', () => { control.mute = !control.mute; applyTrackControl(control); });
+      slider.addEventListener('input', () => {
+        control.volume = Number(slider.value);
+        value.textContent = `${control.volume}%`;
+        if (ready) api.changeTrackVolume([track], control.volume / 100);
+      });
+      const initial = findPresetTrackState(ownersFavorite.settings, control);
+      control.solo = !!initial.solo;
+      control.mute = !!initial.mute;
+      control.volume = Math.max(0, Math.min(150, Number(initial.volume ?? 100)));
+      paintTrackControl(control);
+    });
+
+    if (guitarTracks.length && !hasRenderedInitialGuitarView) {
+      hasRenderedInitialGuitarView = true;
+      const firstGuitarIndex = tracks.indexOf(guitarTracks[0]);
+      setTrackView(false, Math.max(0, firstGuitarIndex));
+    }
+  }
+
+  api.scoreLoaded.on(score => {
+    scoreReady = true;
+    const barCount = score.masterBars && typeof score.masterBars.length === 'number' ? score.masterBars.length : '—';
+    const title = score.title || 'In Limbo';
+    const artist = score.artist || 'Radiohead';
+    $('meta').textContent = `${title} · ${artist} · ${barCount} measures · ${tracks.length || (score.tracks ? score.tracks.length : 0)} tracks`;
+    buildTrackMixer(score);
+    $('empty').style.display = 'none';
+    status.textContent = `Arrangement loaded from GP3: ${barCount} measures. Preparing guitar sound…`;
+    $('allTracks').disabled = false;
+    finishInitialReady();
+  });
+
+  api.playerReady.on(() => {
+    basePlayerReadySeen = true;
+    if (toneReloadPending) {
+      finishToneReload();
+      return;
+    }
+    finishInitialReady();
+    if (initialToneReadyStarted && ready) setTransportEnabled(true);
+  });
+
+  api.midiLoaded.on(() => {
+    if (toneReloadPending) finishToneReload();
+  });
+
+  api.playerStateChanged.on(e => {
+    const state = e && e.state;
+    const playing = alphaTab.synth && alphaTab.synth.PlayerState
+      ? state === alphaTab.synth.PlayerState.Playing
+      : String(state).toLowerCase().includes('playing');
+    $('play').textContent = playing ? 'Ⅱ Pause' : '▶ Play';
+  });
+
+  api.playerFinished.on(() => {
+    if ($('loop').checked) api.play();
+    else $('play').textContent = '▶ Play';
+  });
+
+  api.soundFontLoad.on(e => {
+    if (e && e.total) {
+      const pct = Math.floor(e.loaded / e.total * 100);
+      status.textContent = `Loading instrument sounds… ${pct}%`;
+    }
+  });
+
+  $('play').addEventListener('click', () => {
+    if (!ready) return;
+    api.playPause();
+  });
+  $('stop').addEventListener('click', () => {
+    if (ready) api.stop();
+    $('play').textContent = '▶ Play';
+  });
+  $('tempo').addEventListener('input', () => setTempo($('tempo').value));
+  $('speed').addEventListener('input', () => setSpeed($('speed').value));
+
+  async function changeGuitarTone(nextProgram) {
+    if (!scoreReady || !guitarTracks.length || !Number.isInteger(nextProgram) || nextProgram === activeToneProgram) return;
+    const previousProgram = activeToneProgram;
+    ready = false;
+    toneReloadPending = true;
+    setTransportEnabled(false);
+    api.stop();
+    status.textContent = `Loading ${toneName(nextProgram)}…`;
+
+    try {
+      try { await ensureGuitarSound(nextProgram); }
+      catch (fontError) {
+        $('toneHint').textContent = 'Using the compact built-in guitar bank for this preset because the higher-quality sample was unavailable.';
+      }
+      for (const track of guitarTracks) {
+        if (track.playbackInfo) track.playbackInfo.program = nextProgram;
+      }
+      activeToneProgram = nextProgram;
+      $('guitarTone').value = String(nextProgram);
+      const reloaded = new Promise((resolve, reject) => {
+        let settled = false;
+        const timeout = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          toneReloadResolve = null;
+          toneReloadPending = false;
+          ready = true;
+          setTransportEnabled(true);
+          reject(new Error('The audio engine did not finish rebuilding the selected guitar sound.'));
+        }, 15000);
+        toneReloadResolve = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          resolve();
+        };
+      });
+      api.loadMidiForScore();
+      status.textContent = `${toneName(nextProgram)} selected. Rebuilding the score audio…`;
+      await reloaded;
+    } catch (err) {
+      for (const track of guitarTracks) {
+        if (track.playbackInfo) track.playbackInfo.program = previousProgram;
+      }
+      activeToneProgram = previousProgram;
+      $('guitarTone').value = String(previousProgram);
+      toneReloadPending = false;
+      ready = true;
+      setTransportEnabled(true);
+      status.textContent = 'Could not change the guitar sound; the previous tone is still selected.';
+      showProblem(err && err.message ? err.message : String(err));
+      throw err;
+    }
+  }
+
+  $('guitarTone').addEventListener('change', async () => {
+    try { await changeGuitarTone(Number($('guitarTone').value)); }
+    catch (_) { /* The status panel already explains the error. */ }
+  });
+
+  $('allTracks').addEventListener('click', () => {
+    if (tracks.length) setTrackView(!showAllStaves, visibleTrackIndex);
+  });
+
+  $('presetSelect').addEventListener('change', () => {
+    activePresetId = $('presetSelect').value;
+    $('deletePreset').disabled = activePresetId === ownersFavorite.id;
+  });
+
+  $('savePreset').addEventListener('click', () => {
+    const name = $('presetName').value.trim();
+    if (!name) { $('presetStatus').textContent = 'Enter a name before saving this preset.'; $('presetName').focus(); return; }
+    if (name.toLowerCase() === ownersFavorite.name.toLowerCase()) {
+      $('presetStatus').textContent = 'Owners Favorite is a built-in preset. Choose a different name.'; return;
+    }
+    const existing = customPresets.find(item => item.name.toLowerCase() === name.toLowerCase());
+    if (existing && !window.confirm(`Replace the saved preset “${existing.name}”?`)) return;
+    const preset = {
+      id: existing ? existing.id : `custom:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 7)}`,
+      name, builtin: false, settings: currentPresetSettings()
+    };
+    if (existing) customPresets = customPresets.map(item => item.id === existing.id ? preset : item);
+    else customPresets.push(preset);
+    if (persistCustomPresets()) {
+      activePresetId = preset.id;
+      refreshPresetSelect(activePresetId);
+      $('presetName').value = '';
+      $('presetStatus').textContent = `Saved “${name}” including tempo, speed, guitar and track mixer settings.`;
+    }
+  });
+
+  $('loadPreset').addEventListener('click', async () => {
+    const preset = allPresets().find(item => item.id === $('presetSelect').value);
+    if (!preset) { $('presetStatus').textContent = 'Choose a preset first.'; return; }
+    try { await applyPreset(preset); }
+    catch (err) { $('presetStatus').textContent = `Could not load preset: ${err.message || err}`; }
+  });
+
+  $('deletePreset').addEventListener('click', () => {
+    const id = $('presetSelect').value;
+    if (id === ownersFavorite.id) { $('presetStatus').textContent = 'Owners Favorite cannot be deleted.'; return; }
+    const preset = customPresets.find(item => item.id === id);
+    if (!preset) return;
+    if (!window.confirm(`Delete the preset “${preset.name}”?`)) return;
+    customPresets = customPresets.filter(item => item.id !== id);
+    if (persistCustomPresets()) {
+      activePresetId = ownersFavorite.id;
+      refreshPresetSelect(activePresetId);
+      $('presetStatus').textContent = `Deleted “${preset.name}”.`;
+    }
+  });
+
+  async function loadGp3(data) {
+    problem.style.display = 'none';
+    status.textContent = 'Reading Guitar Pro arrangement…';
+    ready = false;
+    scoreReady = false;
+    setTransportEnabled(false);
+    const ok = api.load(data);
+    if (!ok) throw new Error('alphaTab did not recognize this file as a supported score.');
+  }
+
+  async function autoLoad() {
+    try {
+      const response = await fetch('./radiohead-in_limbo.gp3', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`The bundled GP3 file was not found (${response.status}).`);
+      await loadGp3(await response.arrayBuffer());
+    } catch (err) {
+      status.textContent = 'The automatic GP3 load needs the bundled folder served locally.';
+      showProblem('The player is ready, but this browser did not allow automatic access to the neighboring GP3 file. Use “Choose the included GP3” below, or launch START PLAYER.bat from the extracted folder.');
+      $('chooseGp3').style.display = 'inline-block';
+    }
+  }
+
+  const choose = document.createElement('button');
+  choose.id = 'chooseGp3';
+  choose.type = 'button';
+  choose.textContent = 'Choose the included GP3';
+  choose.style.display = 'none';
+  choose.addEventListener('click', () => $('gp3file').click());
+  document.querySelector('.toolbar').append(choose);
+
+  $('gp3file').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try { await loadGp3(await file.arrayBuffer()); }
+    catch (err) {
+      status.textContent = 'Could not load the GP3 file.';
+      showProblem(err && err.message ? err.message : String(err));
+    }
+  });
+
+  refreshPresetSelect(ownersFavorite.id);
+  setTempo(90);
+  setSpeed(1);
+  $('guitarTone').value = '24';
+  setTransportEnabled(false);
+  autoLoad();
+})();
+</script>
+</body>
+</html>
